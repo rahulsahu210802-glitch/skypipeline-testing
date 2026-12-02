@@ -87,6 +87,12 @@ bundle with that schema and start one complete job run; `setup_tables` handles
 the table creation automatically.
 
 For each real daily delivery, update the two bundle input paths and `batch_id`
-to the new delivery date before triggering the run. Reuse the same paths and
-batch ID when retrying that delivery; Bronze prevents duplicate appends while
-downstream tasks safely reprocess the same logical batch.
+at run time; no redeployment is required:
+
+```bash
+databricks bundle run --target dev skypoints_daily \
+  --params "batch_id=20240117,as_of_date=2024-01-17,profile_file_path=/Volumes/workspace/skypoints_testing/landing/members/members_20240117.psv,redemption_file_path=/Volumes/workspace/skypoints_testing/landing/redemptions/redemptions_20240117.json"
+```
+
+Reuse the same values when retrying that delivery; Bronze prevents duplicate
+appends while downstream tasks safely reprocess the same logical batch.

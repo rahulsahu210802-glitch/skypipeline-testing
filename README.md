@@ -44,6 +44,16 @@ See [docs/excel-adapter.md](docs/excel-adapter.md) for the optional workbook com
    the expected results. A 02:00 UTC daily schedule is included in a paused
    state so deployment cannot trigger unexpected runs.
 
+After deployment, override delivery-specific values without redeploying:
+
+```bash
+databricks bundle run --target dev skypoints_daily \
+  --params "batch_id=20240117,as_of_date=2024-01-17,profile_file_path=/Volumes/workspace/skypoints_testing/landing/members/members_20240117.psv,redemption_file_path=/Volumes/workspace/skypoints_testing/landing/redemptions/redemptions_20240117.json"
+```
+
+Omitted parameters use the deployed defaults. The same job parameters are
+available from **Run now with different parameters** in the Databricks UI.
+
 For manual execution, run member ingestion once for the global file and
 redemption ingestion once, then run `02_silver_members.py` and
 `04_silver_redemptions.py` before `03_gold_country_targets.py` and
