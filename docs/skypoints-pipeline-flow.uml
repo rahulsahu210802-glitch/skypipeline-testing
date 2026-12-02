@@ -1,0 +1,149 @@
+@startuml SkyPoints_Pipeline_Flow
+title SkyPoints Daily Data Pipeline - End-to-End Flow
+
+top to bottom direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultTextAlignment center
+skinparam ArrowColor #374151
+skinparam database {
+  BackgroundColor #F8FAFC
+  BorderColor #475569
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #475569
+  RoundCorner 10
+}
+
+cloud "Upstream Source System\nExtracts all relevant member and\npartner redemption data" as source
+
+package "Daily immutable delivery" #EFF6FF {
+  file "Global member PSV\nmembers_YYYYMMDD.psv\n\nOne line per member record" as memberFile
+  file "Redemption JSON\nredemptions_YYYYMMDD.json\n\nNested transactions by member" as redemptionFile
+}
+
+folder "Unity Catalog Volume\n/Volumes/workspace/skypoints/landing" as landing
+
+package "Databricks Workflow: skypoints-daily-pipeline" #F8FAFC {
+  package "Bronze ingestion - parallel tasks" #FEF3C7 {
+    rectangle "ingest_members\nspark.read.text\nOne non-empty line per row" as ingestMembers
+    rectangle "ingest_redemptions\nbinaryFile reader\nOne complete JSON file per row" as ingestRedemptions
+  }
+
+  package "Bronze - raw and replayable" #FEF3C7 {
+    database "bronze_member_files\n\nbatch_id\nsource_file\nsource_country\ningested_at\nraw_record" as bronzeMembers
+    database "bronze_redemption_files\n\nbatch_id\nsource_file\ningested_at\nraw_json" as bronzeRedemptions
+  }
+
+  package "Silver - parse, validate, derive, merge" #DBEAFE {
+    rectangle "silver_members task\n\nSplit pipe fields\nConvert dates\nValidate member data\nCalculate age and stale_member\nDeduplicate current batch\nMERGE by global member_id" as silverMembersTask
+
+    rectangle "silver_redemptions task\n\nParse JSON schema\nExplode member documents\nExplode redemption arrays\nValidate transactions\nMERGE by transaction_id" as silverRedemptionsTask
+
+    database "silver_members\nOne latest canonical row\nper member" as silverMembers
+    database "silver_redemptions\nOne flattened row\nper transaction" as silverRedemptions
+
+    database "member_rejections\nRaw record + reason" as memberRejections
+    database "redemption_rejections\nRaw JSON + reason" as redemptionRejections
+  }
+
+  package "Gold - business-ready publication" #DCFCE7 {
+    database "country_target_config\nCountry code -> target table" as countryConfig
+    rectangle "gold_members task\n\nSelect new or changed members\nDelete changed keys from all targets\nInsert each latest row into its country" as goldTask
+
+    database "members_india" as india
+    database "members_usa" as usa
+    database "members_philippines" as philippines
+    database "members_canada" as canada
+    database "members_australia" as australia
+
+    database "member_redemption_view\nOne transaction enriched with\nmember name, tier and country" as redemptionView
+  }
+
+  package "Quality and automated evidence" #F3E8FF {
+    rectangle "data_quality task\n\nDuplicate keys\nMissing mandatory values\nUnsupported countries\nOrphan redemptions\nGold consistency" as qualityTask
+    database "quality_check_results\nFailed-row count by\nbatch and check" as qualityResults
+    rectangle "sample_validation task\n\nAssert expected Bronze, Silver,\nrejection, Gold and join results\nFail workflow on mismatch" as sampleValidation
+  }
+}
+
+source --> memberFile : daily feed 1
+source --> redemptionFile : daily feed 2
+memberFile --> landing
+redemptionFile --> landing
+
+landing --> ingestMembers : member file path
+landing --> ingestRedemptions : redemption file path
+
+ingestMembers --> bronzeMembers : retry-safe Delta append
+ingestRedemptions --> bronzeRedemptions : retry-safe Delta append
+
+bronzeMembers --> silverMembersTask : current batch
+silverMembersTask --> silverMembers : valid records
+silverMembersTask --> memberRejections : invalid records
+
+bronzeRedemptions --> silverRedemptionsTask : current batch
+silverRedemptionsTask --> silverRedemptions : valid transactions
+silverRedemptionsTask --> redemptionRejections : invalid documents or transactions
+
+silverMembers --> goldTask : new or changed members
+countryConfig --> goldTask : active country mappings
+goldTask --> india : IND
+goldTask --> usa : USA
+goldTask --> philippines : PHIL
+goldTask --> canada : CAN
+goldTask --> australia : AU
+
+silverMembers --> redemptionView : LEFT JOIN on global member_id
+silverRedemptions --> redemptionView
+
+silverMembers --> qualityTask
+silverRedemptions --> qualityTask
+india --> qualityTask
+usa --> qualityTask
+philippines --> qualityTask
+canada --> qualityTask
+australia --> qualityTask
+qualityTask --> qualityResults : persist by batch
+qualityResults --> sampleValidation
+memberRejections --> sampleValidation
+redemptionRejections --> sampleValidation
+redemptionView --> sampleValidation
+
+note right of ingestMembers
+  Bronze does not split the PSV.
+  It preserves each original line
+  with lineage metadata.
+end note
+
+note right of goldTask
+  Latest-record-wins example:
+
+  Day 1: member 2256 -> AU
+  Day 3: member 2256 -> IND
+
+  Silver updates the same business key.
+  Gold removes 2256 from Australia
+  and inserts it into India.
+end note
+
+note bottom of sampleValidation
+  Demonstration deliveries:
+
+  Day 1 - valid baseline
+  Day 2 - 5 invalid members and
+          3 invalid redemptions quarantined
+  Day 3 - AU to IND movement and
+          140 stale / 10 non-stale members
+end note
+
+legend bottom left
+  |= Layer |= Responsibility |
+  | Bronze | Preserve raw source data and lineage |
+  | Silver | Parse, validate, derive, deduplicate and merge |
+  | Gold | Publish latest business-ready country data |
+  | Quality | Persist checks and prove expected behavior |
+endlegend
+
+@enduml
