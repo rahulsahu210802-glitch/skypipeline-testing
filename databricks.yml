@@ -1,5 +1,5 @@
 bundle:
-  name: skypoints-member-pipeline
+  name: skypoints-member-pipeline-testing
 
 include:
   - resources/*.yml
@@ -10,7 +10,7 @@ variables:
     default: workspace
   schema:
     description: Schema that will contain the pipeline tables.
-    default: skypoints
+    default: skypoints_testing
   batch_id:
     description: Logical delivery date or ID shared by all tasks for one feed.
     default: "20240117"
@@ -22,10 +22,10 @@ variables:
     default: "90"
   profile_file_path:
     description: Exact path of the immutable daily global member flat file.
-    default: /Volumes/workspace/skypoints/landing/members/members_20240117.psv
+    default: /Volumes/workspace/skypoints_testing/landing/members/members_20240117.psv
   redemption_file_path:
     description: Exact path of the immutable daily redemption JSON file.
-    default: /Volumes/workspace/skypoints/landing/redemptions/redemptions_20240117.json
+    default: /Volumes/workspace/skypoints_testing/landing/redemptions/redemptions_20240117.json
 
 targets:
   dev:

@@ -1,7 +1,7 @@
 resources:
   jobs:
     skypoints_daily:
-      name: skypoints-daily-pipeline
+      name: skypoints-daily-pipeline-testing
       max_concurrent_runs: 1
       schedule:
         quartz_cron_expression: 0 0 2 * * ?
@@ -12,7 +12,16 @@ resources:
           spec:
             project_environment: ../pyproject.toml
       tasks:
+        - task_key: setup_tables
+          environment_key: default
+          notebook_task:
+            notebook_path: ../sql/01_create_tables.sql
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
         - task_key: ingest_members
+          depends_on:
+            - task_key: setup_tables
           environment_key: default
           notebook_task:
             notebook_path: ../notebooks/01_bronze_ingest.py
@@ -22,6 +31,8 @@ resources:
               profile_file_path: ${var.profile_file_path}
               batch_id: ${var.batch_id}
         - task_key: ingest_redemptions
+          depends_on:
+            - task_key: setup_tables
           environment_key: default
           notebook_task:
             notebook_path: ../notebooks/01_bronze_ingest.py

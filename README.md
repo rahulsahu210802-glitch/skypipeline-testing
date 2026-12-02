@@ -25,7 +25,9 @@ See [docs/excel-adapter.md](docs/excel-adapter.md) for the optional workbook com
 
 ## Setup and execution
 
-1. Create the `skypoints` schema and tables using [sql/01_create_tables.sql](sql/01_create_tables.sql).
+1. Create the target schema and landing Volume. The workflow's parameterized
+   `setup_tables` task creates any missing Delta tables and merges the country
+   target configuration before ingestion starts.
 2. Upload the dated files under `samples/` to their matching member and
    redemption landing folders. The bundle defaults point to the third-day
    country-movement and stale-member fixtures.
@@ -36,11 +38,11 @@ See [docs/excel-adapter.md](docs/excel-adapter.md) for the optional workbook com
    databricks bundle deploy --target dev
    ```
 
-4. Run the `skypoints-daily-pipeline` job. It ingests the global member feed and
-   redemption JSON, processes Silver and Gold, runs quality checks, and fails if
-   the assessment outputs differ from the expected results. A 02:00 UTC daily
-   schedule is included in a paused state so deployment cannot trigger
-   unexpected runs.
+4. Run the `skypoints-daily-pipeline-testing` job. It creates missing tables,
+   ingests the global member feed and redemption JSON, processes Silver and
+   Gold, runs quality checks, and fails if the assessment outputs differ from
+   the expected results. A 02:00 UTC daily schedule is included in a paused
+   state so deployment cannot trigger unexpected runs.
 
 For manual execution, run member ingestion once for the global file and
 redemption ingestion once, then run `02_silver_members.py` and

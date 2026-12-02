@@ -17,13 +17,17 @@ The provided assessment files remain excluded from Git.
 
 ## 2. Databricks database home
 
-Use one schema for this assessment in the catalog selected in your SQL editor:
+Create the target schema and landing Volume once. For an isolated test run:
 
 ```sql
-CREATE SCHEMA IF NOT EXISTS skypoints;
+CREATE SCHEMA IF NOT EXISTS workspace.skypoints_testing;
+CREATE VOLUME IF NOT EXISTS workspace.skypoints_testing.landing;
 ```
 
-Run `sql/01_create_tables.sql` after selecting the catalog in your SQL editor. The Free Edition bundle defaults to the `workspace` catalog; change it in `databricks.yml` for another workspace.
+The workflow runs `sql/01_create_tables.sql` as its first task. That
+parameterized SQL notebook creates missing tables in the configured `catalog`
+and `schema`, then merges the country publication configuration. The DDL is
+idempotent, so retries do not recreate existing tables.
 
 ## 3. Generate and upload sample inputs
 
@@ -36,23 +40,23 @@ python tools/generate_sample_data.py
 Upload the baseline files:
 
 - `samples/members_20240115.psv` to
-  `/Volumes/workspace/skypoints/landing/members/members_20240115.psv`
+  `/Volumes/workspace/skypoints_testing/landing/members/members_20240115.psv`
 - `samples/redemptions_20240115.json` to
-  `/Volumes/workspace/skypoints/landing/redemptions/redemptions_20240115.json`
+  `/Volumes/workspace/skypoints_testing/landing/redemptions/redemptions_20240115.json`
 
 For the rejection demonstration, also upload:
 
 - `samples/members_20240116.psv` to
-  `/Volumes/workspace/skypoints/landing/members/members_20240116.psv`
+  `/Volumes/workspace/skypoints_testing/landing/members/members_20240116.psv`
 - `samples/redemptions_20240116.json` to
-  `/Volumes/workspace/skypoints/landing/redemptions/redemptions_20240116.json`
+  `/Volumes/workspace/skypoints_testing/landing/redemptions/redemptions_20240116.json`
 
 For the latest-record-wins and stale-member demonstration, upload:
 
 - `samples/members_20240117.psv` to
-  `/Volumes/workspace/skypoints/landing/members/members_20240117.psv`
+  `/Volumes/workspace/skypoints_testing/landing/members/members_20240117.psv`
 - `samples/redemptions_20240117.json` to
-  `/Volumes/workspace/skypoints/landing/redemptions/redemptions_20240117.json`
+  `/Volumes/workspace/skypoints_testing/landing/redemptions/redemptions_20240117.json`
 
 The exact defaults are configured by `profile_file_path`,
 `redemption_file_path`, and the shared logical `batch_id` in `databricks.yml`.
@@ -71,14 +75,16 @@ databricks bundle validate --target dev
 databricks bundle deploy --target dev
 ```
 
-The bundle creates the `skypoints-daily-pipeline` job on serverless compute. The
-job ingests one global member feed and one redemption feed, processes Silver
-and Gold, persists quality results, and runs the sample assertions. Its daily
-02:00 UTC schedule is deployed as `PAUSED`.
+The bundle creates the `skypoints-daily-pipeline-testing` job on serverless
+compute. Its first task creates the configured tables, then the job ingests one
+global member feed and one redemption feed, processes Silver and Gold, persists
+quality results, and runs the sample assertions. Its daily 02:00 UTC schedule is
+deployed as `PAUSED`.
 
 For the first global-feed demonstration, use a clean assessment schema so data
-from the earlier workbook experiment cannot affect expected counts. Then rerun
-`sql/01_create_tables.sql`, deploy the bundle, and start one complete job run.
+from the earlier workbook experiment cannot affect expected counts. Deploy the
+bundle with that schema and start one complete job run; `setup_tables` handles
+the table creation automatically.
 
 For each real daily delivery, update the two bundle input paths and `batch_id`
 to the new delivery date before triggering the run. Reuse the same paths and

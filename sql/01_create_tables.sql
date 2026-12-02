@@ -1,7 +1,13 @@
--- Run in a Databricks SQL warehouse or notebook before the pipeline.
-CREATE SCHEMA IF NOT EXISTS skypoints;
+-- Databricks notebook source
+CREATE WIDGET TEXT catalog DEFAULT "workspace";
+CREATE WIDGET TEXT schema DEFAULT "skypoints_testing";
 
-CREATE TABLE IF NOT EXISTS skypoints.bronze_member_files (
+-- COMMAND ----------
+CREATE SCHEMA IF NOT EXISTS IDENTIFIER(:catalog || '.' || :schema);
+
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.bronze_member_files'
+) (
   batch_id STRING,
   source_file STRING,
   source_country STRING,
@@ -9,14 +15,18 @@ CREATE TABLE IF NOT EXISTS skypoints.bronze_member_files (
   raw_record STRING
 ) USING DELTA;
 
-CREATE TABLE IF NOT EXISTS skypoints.bronze_redemption_files (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.bronze_redemption_files'
+) (
   batch_id STRING NOT NULL,
   source_file STRING NOT NULL,
   ingested_at TIMESTAMP NOT NULL,
   raw_json STRING NOT NULL
 ) USING DELTA;
 
-CREATE TABLE IF NOT EXISTS skypoints.silver_members (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.silver_members'
+) (
   member_business_key STRING NOT NULL,
   source_member_id STRING NOT NULL,
   member_name STRING NOT NULL,
@@ -38,13 +48,17 @@ CREATE TABLE IF NOT EXISTS skypoints.silver_members (
   ingested_at TIMESTAMP NOT NULL
 ) USING DELTA;
 
-CREATE TABLE IF NOT EXISTS skypoints.country_target_config (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.country_target_config'
+) (
   country_code STRING NOT NULL,
   target_table STRING NOT NULL,
   is_active BOOLEAN NOT NULL
 ) USING DELTA;
 
-MERGE INTO skypoints.country_target_config AS target
+MERGE INTO IDENTIFIER(
+  :catalog || '.' || :schema || '.country_target_config'
+) AS target
 USING (
   SELECT * FROM VALUES
     ('USA', 'members_usa', TRUE),
@@ -61,22 +75,34 @@ WHEN MATCHED THEN UPDATE SET
 WHEN NOT MATCHED THEN INSERT (country_code, target_table, is_active)
 VALUES (source.country_code, source.target_table, source.is_active);
 
-CREATE TABLE IF NOT EXISTS skypoints.members_india
-LIKE skypoints.silver_members;
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.members_india'
+)
+LIKE IDENTIFIER(:catalog || '.' || :schema || '.silver_members');
 
-CREATE TABLE IF NOT EXISTS skypoints.members_usa
-LIKE skypoints.silver_members;
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.members_usa'
+)
+LIKE IDENTIFIER(:catalog || '.' || :schema || '.silver_members');
 
-CREATE TABLE IF NOT EXISTS skypoints.members_philippines
-LIKE skypoints.silver_members;
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.members_philippines'
+)
+LIKE IDENTIFIER(:catalog || '.' || :schema || '.silver_members');
 
-CREATE TABLE IF NOT EXISTS skypoints.members_canada
-LIKE skypoints.silver_members;
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.members_canada'
+)
+LIKE IDENTIFIER(:catalog || '.' || :schema || '.silver_members');
 
-CREATE TABLE IF NOT EXISTS skypoints.members_australia
-LIKE skypoints.silver_members;
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.members_australia'
+)
+LIKE IDENTIFIER(:catalog || '.' || :schema || '.silver_members');
 
-CREATE TABLE IF NOT EXISTS skypoints.member_rejections (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.member_rejections'
+) (
   batch_id STRING NOT NULL,
   source_file STRING NOT NULL,
   source_country STRING,
@@ -85,7 +111,9 @@ CREATE TABLE IF NOT EXISTS skypoints.member_rejections (
   rejected_at TIMESTAMP NOT NULL
 ) USING DELTA;
 
-CREATE TABLE IF NOT EXISTS skypoints.silver_redemptions (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.silver_redemptions'
+) (
   transaction_id STRING NOT NULL,
   source_member_id STRING NOT NULL,
   source_file STRING NOT NULL,
@@ -98,7 +126,9 @@ CREATE TABLE IF NOT EXISTS skypoints.silver_redemptions (
   ingested_at TIMESTAMP NOT NULL
 ) USING DELTA;
 
-CREATE TABLE IF NOT EXISTS skypoints.redemption_rejections (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.redemption_rejections'
+) (
   batch_id STRING NOT NULL,
   source_file STRING NOT NULL,
   raw_record STRING,
@@ -106,7 +136,9 @@ CREATE TABLE IF NOT EXISTS skypoints.redemption_rejections (
   rejected_at TIMESTAMP NOT NULL
 ) USING DELTA;
 
-CREATE TABLE IF NOT EXISTS skypoints.quality_check_results (
+CREATE TABLE IF NOT EXISTS IDENTIFIER(
+  :catalog || '.' || :schema || '.quality_check_results'
+) (
   batch_id STRING NOT NULL,
   check_name STRING NOT NULL,
   failed_row_count BIGINT NOT NULL,
